@@ -232,3 +232,29 @@ export async function deciderReduction(reductionId: string, decision: "VALIDEE" 
     return decision === "VALIDEE" ? "Réduction validée" : "Réduction refusée";
   });
 }
+
+// Ouvre le portail parents à un tuteur : crée un compte PARENT (invitation par email).
+export async function donnerAccesPortail(tuteurId: string, eleveId: string, _: EtatAction, _f: FormData) {
+  return executer(async () => {
+    const u = await verifierPermission("utilisateurs");
+    const t = await prisma.tuteur.findFirst({ where: { id: tuteurId, etablissementId: u.etablissementId } });
+    if (!t) throw new ErreurMetier("Tuteur introuvable");
+    if (!t.email) throw new ErreurMetier("Ajoutez d'abord l'email du tuteur");
+    if (t.utilisateurId) return "Accès déjà ouvert";
+    const email = t.email.toLowerCase();
+    const existant = await prisma.utilisateur.findFirst({ where: { email } });
+    if (existant && (existant.etablissementId !== u.etablissementId || existant.role !== "PARENT")) {
+      throw new ErreurMetier("Cet email est déjà utilisé par un autre compte");
+    }
+    await prisma.$transaction(async (tx) => {
+      const parent = existant ?? (await tx.utilisateur.create({ data: { etablissementId: u.etablissementId, email, nom: t.nom, role: "PARENT" } }));
+      // Un même compte parent voit tous les enfants dont un tuteur porte son email.
+      if (!(await tx.tuteur.findFirst({ where: { utilisateurId: parent.id } }))) {
+        await tx.tuteur.update({ where: { id: t.id }, data: { utilisateurId: parent.id } });
+      }
+      await journaliser(tx, { etablissementId: u.etablissementId, utilisateurId: u.id, action: "ACCES_PORTAIL", entite: "Tuteur", entiteId: t.id, apres: { email } });
+    });
+    revalidatePath(`/eleves/${eleveId}`);
+    return `${t.nom} peut créer son compte avec ${email} pour suivre le solde et les reçus`;
+  });
+}

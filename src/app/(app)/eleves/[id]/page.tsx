@@ -12,8 +12,9 @@ import { ResumeSolde, TableauSituation } from "@/components/situation";
 import { Carte, Champ, EnTete } from "@/components/ui";
 import {
   ajouterService, ajouterTuteur, changerClasse, changerStatut, deciderReduction,
-  demanderReduction, inscrireEleve, modifierEleve,
+  demanderReduction, donnerAccesPortail, inscrireEleve, modifierEleve,
 } from "../actions";
+import { relancerEleve } from "../../relances/actions";
 
 const LIBELLES_REDUCTION = { FRATRIE: "Fratrie", BOURSE: "Bourse", AUTRE: "Autre" } as const;
 const STATUTS_REDUCTION = { EN_ATTENTE: "badge-warning", VALIDEE: "badge-success", REFUSEE: "badge-error" } as const;
@@ -38,11 +39,12 @@ export default async function FicheEleve({ params }: { params: Promise<{ id: str
         },
       })
     : null;
-  const [situation, classes, optionnels, types] = await Promise.all([
+  const [situation, classes, optionnels, types, modeles] = await Promise.all([
     inscription ? situationInscription(inscription.id) : null,
     annee ? prisma.classe.findMany({ where: { anneeId: annee.id }, orderBy: [{ niveau: "asc" }, { nom: "asc" }] }) : [],
     prisma.typeFrais.findMany({ where: { etablissementId: u.etablissementId, obligatoire: false, actif: true }, orderBy: { ordre: "asc" } }),
     prisma.typeFrais.findMany({ where: { etablissementId: u.etablissementId, actif: true }, orderBy: { ordre: "asc" } }),
+    peut(u.role, "relances") ? prisma.modeleRelance.findMany({ where: { etablissementId: u.etablissementId }, orderBy: { nom: "asc" } }) : [],
   ]);
 
   const peutModifier = peut(u.role, "eleves");
@@ -59,6 +61,13 @@ export default async function FicheEleve({ params }: { params: Promise<{ id: str
       />
 
       {situation && <ResumeSolde s={situation} />}
+
+      {inscription && situation && situation.soldeNet > 0 && modeles.length > 0 && (
+        <Formulaire action={relancerEleve.bind(null, inscription.id)} bouton="Relancer le parent" boutonClasse="btn btn-sm" className="flex flex-wrap items-center gap-2"
+          confirmation="Envoyer une relance au parent principal ?">
+          <select name="modeleId" className="select select-sm w-auto">{modeles.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}</select>
+        </Formulaire>
+      )}
 
       {inscription && situation && (
         <Carte titre="Frais de l'année">
@@ -165,6 +174,10 @@ export default async function FicheEleve({ params }: { params: Promise<{ id: str
               <li key={t.id}>
                 <span className="font-medium">{t.nom}</span> ({lien}) {principal && <span className="badge badge-primary badge-soft badge-xs">principal</span>}
                 <div className="opacity-70">{[t.telephone, t.whatsapp && t.whatsapp !== t.telephone ? `WhatsApp ${t.whatsapp}` : null, t.email].filter(Boolean).join(" · ") || "aucun contact"}</div>
+                {t.utilisateurId ? <span className="badge badge-info badge-soft badge-xs">accès portail ouvert</span>
+                  : t.email && peut(u.role, "utilisateurs") && (
+                    <Formulaire action={donnerAccesPortail.bind(null, t.id, eleve.id)} bouton="Ouvrir l'accès au portail parents" boutonClasse="btn btn-ghost btn-xs" className="flex flex-col items-start gap-1" />
+                  )}
               </li>
             ))}
           </ul>

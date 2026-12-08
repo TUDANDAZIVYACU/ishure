@@ -26,6 +26,7 @@ export const PERMISSIONS = {
   clotureCaisse: ["ADMIN", "COMPTABLE"],
   rapports: ["ADMIN", "COMPTABLE"],
   audit: ["ADMIN"],
+  banque: ["ADMIN", "COMPTABLE"],
   portailParent: ["PARENT"],
 } as const satisfies Record<string, readonly Role[]>;
 
@@ -53,6 +54,7 @@ export const MENU: EntreeMenu[] = [
   { href: "/caisse", libelle: "Caisse", permission: "caisse", phase: 2 },
   { href: "/rapports", libelle: "Rapports", permission: "rapports", phase: 2 },
   { href: "/relances", libelle: "Relances", permission: "relances", phase: 3 },
+  { href: "/banque", libelle: "Banque", permission: "banque", phase: 3 },
   { href: "/etablissement", libelle: "Établissement", permission: "etablissement", phase: 1 },
   { href: "/utilisateurs", libelle: "Utilisateurs", permission: "utilisateurs", phase: 1 },
   { href: "/audit", libelle: "Journal d'audit", permission: "audit", phase: 1 },
@@ -63,4 +65,5 @@ export const MENU: EntreeMenu[] = [
 export const MODULES_DISPONIBLES = new Set<string>([
   "/tableau-de-bord", "/eleves", "/paiements", "/recus", "/bareme", "/reductions",
   "/etablissement", "/utilisateurs", "/audit", "/soldes", "/caisse", "/rapports",
+  "/relances", "/banque", "/mon-espace",
 ]);

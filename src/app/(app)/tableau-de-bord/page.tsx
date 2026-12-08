@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { exigerPermission } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { exigerPermission, exigerUtilisateur } from "@/lib/auth";
 import { peut } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { formatFBu } from "@/lib/format";
 import { journeeComptable } from "@/lib/services/paiements";
 
 export default async function TableauDeBord() {
+  const courant = await exigerUtilisateur();
+  if (courant.role === "PARENT") redirect("/mon-espace");
   const u = await exigerPermission("tableauDeBord");
   const etablissementId = u.etablissementId;
 

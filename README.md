@@ -32,6 +32,32 @@ En local, une URL PostgreSQL classique utilise le pilote `pg` ; une URL `*.neon.
 6. **Caisse** : en fin de journée, compter les espèces puis clôturer ; la journée est alors verrouillée.
 7. **Soldes et impayés / Rapports** : débiteurs, échéancier, recettes, taux de recouvrement, exports Excel et PDF.
 
+## Relances SMS, WhatsApp et email
+
+Chaque canal passe par un fournisseur interchangeable (`src/lib/messagerie/`) :
+
+| Canal | Fournisseur | À faire avant le premier envoi |
+| --- | --- | --- |
+| SMS | Twilio | Créer un compte, choisir un expéditeur alphanumérique, le faire pré-enregistrer pour Lumitel |
+| WhatsApp | API Cloud de Meta | Compte WhatsApp Business, numéro, modèle « Utilité » approuvé (4 variables) |
+| Email | Resend | Vérifier le domaine d'envoi |
+
+Renseignez les variables de `.env.example`. Sans fournisseur configuré, le canal apparaît « non configuré ».
+`RELANCES_SIMULATION=1` permet d'essayer sans rien envoyer. Un élève déjà relancé sur le même canal
+dans les 3 derniers jours est ignoré lors d'une relance groupée.
+
+## Portail parents
+
+Sur la fiche élève, l'administrateur clique « Ouvrir l'accès au portail parents » pour un tuteur qui a un email.
+Le parent crée son compte avec cet email : il voit le solde, les frais et les reçus de tous les enfants
+dont un tuteur porte cet email.
+
+## Rapprochement bancaire
+
+Menu Banque : ajouter le compte, importer le relevé CSV (date ; libellé ; montant ; référence).
+Chaque versement est apparié automatiquement à un paiement « Banque » saisi à la caisse si la référence
+correspond, ou s'il n'existe qu'un seul paiement du même montant à ±7 jours. Les cas ambigus se lient à la main.
+
 ## Déploiement Vercel
 
 Importer le dépôt dans Vercel, ajouter les variables de `.env.example`, puis lancer
@@ -60,4 +86,4 @@ Importer le dépôt dans Vercel, ajouter les variables de `.env.example`, puis l
 - [x] Étape 1 : socle technique, schéma de données, rôles, tableau de bord
 - [x] Phase 1 : élèves, barème, paiements, reçus
 - [x] Phase 2 : soldes, impayés, caisse, rapports (exports Excel et PDF)
-- [ ] Phase 3 : relances, portail parents, rapprochement bancaire
+- [x] Phase 3 : relances, portail parents, rapprochement bancaire

@@ -454,6 +454,7 @@ model CompteBancaire {
   banque          String
   numero          String
   libelle         String?
+  actif           Boolean @default(true)
 
   etablissement Etablissement       @relation(fields: [etablissementId], references: [id])
   paiements     Paiement[]
@@ -462,13 +463,15 @@ model CompteBancaire {
 
 // Ligne de relevé bancaire importée, rapprochée d'un paiement.
 model MouvementBancaire {
-  id         String   @id @default(cuid())
-  compteId   String
-  date       DateTime @db.Date
-  libelle    String
-  montant    Int
-  reference  String?
-  paiementId String?  @unique
+  id          String    @id @default(cuid())
+  compteId    String
+  date        DateTime  @db.Date
+  libelle     String
+  montant     Int
+  reference   String?
+  paiementId  String?   @unique
+  rapprocheLe DateTime?
+  createdAt   DateTime  @default(now())
 
   compte   CompteBancaire @relation(fields: [compteId], references: [id])
   paiement Paiement?      @relation(fields: [paiementId], references: [id])
@@ -500,6 +503,8 @@ model Relance {
   soldeAuMoment   Int
   statut          StatutRelance @default(EN_ATTENTE)
   erreur          String?
+  fournisseur     String? // twilio, whatsapp-meta, resend, simulation
+  idExterne       String? // identifiant du message chez le fournisseur
   envoyeParId     String
   envoyeLe        DateTime?
   createdAt       DateTime      @default(now())
@@ -510,6 +515,7 @@ model Relance {
   envoyePar     Utilisateur    @relation(fields: [envoyeParId], references: [id])
 
   @@index([inscriptionId])
+  @@index([etablissementId, createdAt])
 }
 
 // ─────────────────────────────── Audit ──────────────────────────────────────
