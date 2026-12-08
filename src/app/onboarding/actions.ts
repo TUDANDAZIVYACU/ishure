@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { journaliser } from "@/lib/audit";
+import { trimestres } from "@/lib/annee";
 
 const TYPES_FRAIS_PAR_DEFAUT = [
   { code: "INSCRIPTION", libelle: "Inscription", obligatoire: true },
@@ -32,17 +33,6 @@ const schema = z
 
 export type EtatFormulaire = { erreur?: string };
 
-// Découpe l'année en trois trimestres de durée égale (modifiables ensuite).
-function trimestres(debut: Date, fin: Date) {
-  const pas = (fin.getTime() - debut.getTime()) / 3;
-  return [1, 2, 3].map((n) => ({
-    numero: n,
-    libelle: n === 1 ? "1er trimestre" : `${n}e trimestre`,
-    dateDebut: new Date(debut.getTime() + pas * (n - 1)),
-    dateFin: n === 3 ? fin : new Date(debut.getTime() + pas * n - 86_400_000),
-  }));
-}
-
 export async function creerEtablissement(_: EtatFormulaire, formData: FormData): Promise<EtatFormulaire> {
   const { userId } = await auth();
   if (!userId) redirect("/sign-in");
@@ -59,7 +49,7 @@ export async function creerEtablissement(_: EtatFormulaire, formData: FormData):
   }
 
   const clerk = await currentUser();
-  const email = clerk?.primaryEmailAddress?.emailAddress ?? "";
+  const email = (clerk?.primaryEmailAddress?.emailAddress ?? "").toLowerCase();
   const nomUtilisateur = [clerk?.firstName, clerk?.lastName].filter(Boolean).join(" ") || email;
 
   await prisma.$transaction(async (tx) => {

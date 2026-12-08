@@ -19,3 +19,15 @@ const dateFr = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
 export function formatDate(d: Date | string): string {
   return dateFr.format(typeof d === "string" ? new Date(d) : d);
 }
+
+// Valeur pour <input type="date">.
+export function dateInput(d: Date | null | undefined): string {
+  return d ? d.toISOString().slice(0, 10) : "";
+}
+
+export const LIBELLES_MODES: Record<string, string> = {
+  ESPECES: "Espèces",
+  BANQUE: "Banque",
+  LUMICASH: "Lumicash",
+  ECOCASH: "Ecocash",
+};

@@ -99,7 +99,7 @@ model Etablissement {
 
 model Utilisateur {
   id              String   @id @default(cuid())
-  clerkUserId     String   @unique
+  clerkUserId     String?  @unique // nul tant que l'utilisateur invité ne s'est pas connecté
   etablissementId String
   email           String
   nom             String

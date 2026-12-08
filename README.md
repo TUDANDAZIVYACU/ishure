@@ -14,6 +14,22 @@ Stack : Next.js (App Router), Prisma 7 + Neon PostgreSQL, Clerk, Tailwind CSS + 
 
 Le premier compte qui se connecte crée son établissement et en devient l'administrateur.
 
+## Tests
+
+- `npm test` : règles de calcul (imputation, remises, montants en lettres).
+- Tests d'intégration sur une base PostgreSQL vide : `TEST_DATABASE_URL=postgresql://... npm test`
+  (ex. `docker run -p 5432:5432 -e POSTGRES_PASSWORD=x postgres:16`, puis `npm run db:migrate` sur cette base).
+
+En local, une URL PostgreSQL classique utilise le pilote `pg` ; une URL `*.neon.tech` utilise le pilote Neon.
+
+## Premiers pas dans l'application
+
+1. **Établissement** : vérifier les trimestres, créer les classes (et cycles/sections si besoin).
+2. **Utilisateurs** : ajouter comptable, secrétaire... par email.
+3. **Barème des frais** : saisir les montants par classe, puis « Copier vers » les classes au même tarif.
+4. **Élèves** : créer les fiches ; les frais de la classe sont générés à l'inscription.
+5. **Paiements** : rechercher l'élève, saisir le montant ; le reçu PDF est émis aussitôt.
+
 ## Déploiement Vercel
 
 Importer le dépôt dans Vercel, ajouter les variables de `.env.example`, puis lancer
@@ -40,6 +56,6 @@ Importer le dépôt dans Vercel, ajouter les variables de `.env.example`, puis l
 ## Avancement
 
 - [x] Étape 1 : socle technique, schéma de données, rôles, tableau de bord
-- [ ] Phase 1 : élèves, barème, paiements, reçus
+- [x] Phase 1 : élèves, barème, paiements, reçus
 - [ ] Phase 2 : soldes, impayés, caisse, rapports
 - [ ] Phase 3 : relances, portail parents, rapprochement bancaire

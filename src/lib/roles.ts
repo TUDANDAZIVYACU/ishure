@@ -48,6 +48,7 @@ export const MENU: EntreeMenu[] = [
   { href: "/paiements", libelle: "Paiements", permission: "paiements", phase: 1 },
   { href: "/recus", libelle: "Reçus", permission: "recus", phase: 1 },
   { href: "/bareme", libelle: "Barème des frais", permission: "bareme", phase: 1 },
+  { href: "/reductions", libelle: "Réductions à valider", permission: "reductionsValidation", phase: 1 },
   { href: "/soldes", libelle: "Soldes et impayés", permission: "soldes", phase: 2 },
   { href: "/caisse", libelle: "Caisse", permission: "caisse", phase: 2 },
   { href: "/rapports", libelle: "Rapports", permission: "rapports", phase: 2 },
@@ -59,4 +60,7 @@ export const MENU: EntreeMenu[] = [
 ];
 
 // Modules livrés à ce jour (les autres apparaissent comme « bientôt »).
-export const MODULES_DISPONIBLES = new Set<string>(["/tableau-de-bord"]);
+export const MODULES_DISPONIBLES = new Set<string>([
+  "/tableau-de-bord", "/eleves", "/paiements", "/recus", "/bareme", "/reductions",
+  "/etablissement", "/utilisateurs", "/audit",
+]);

@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { exigerPermission } from "@/lib/auth";
+import { peut } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { formatFBu } from "@/lib/format";
+import { journeeComptable } from "@/lib/services/paiements";
 
 export default async function TableauDeBord() {
   const u = await exigerPermission("tableauDeBord");
@@ -8,10 +11,10 @@ export default async function TableauDeBord() {
 
   const annee = await prisma.anneeScolaire.findFirst({ where: { etablissementId, active: true } });
 
-  const debutJour = new Date();
-  debutJour.setHours(0, 0, 0, 0);
+  // Début de la journée à Bujumbura (UTC+2).
+  const debutJour = new Date(journeeComptable().getTime() - 2 * 3600_000);
 
-  const [nbEleves, encaisseJour, du, paye] = await Promise.all([
+  const [nbEleves, encaisseJour, du, paye, reductionsEnAttente] = await Promise.all([
     prisma.eleve.count({ where: { etablissementId, statut: "ACTIF" } }),
     prisma.paiement.aggregate({
       where: { etablissementId, date: { gte: debutJour } },
@@ -29,6 +32,9 @@ export default async function TableauDeBord() {
           _sum: { montant: true },
         })
       : null,
+    peut(u.role, "reductionsValidation")
+      ? prisma.reduction.count({ where: { statut: "EN_ATTENTE", inscription: { eleve: { etablissementId } } } })
+      : 0,
   ]);
 
   const totalDu = (du?._sum.montantDu ?? 0) - (du?._sum.montantRemise ?? 0);
@@ -47,6 +53,15 @@ export default async function TableauDeBord() {
       <div>
         <h1 className="text-2xl font-bold">Tableau de bord</h1>
         <p className="opacity-70">Année scolaire {annee?.libelle ?? "non définie"}</p>
+      </div>
+      {reductionsEnAttente > 0 && (
+        <div role="alert" className="alert alert-warning alert-soft">
+          {reductionsEnAttente} réduction(s) en attente de validation. <Link href="/reductions" className="link">Voir</Link>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {peut(u.role, "paiements") && <Link href="/paiements/nouveau" className="btn btn-primary">Encaisser un paiement</Link>}
+        {peut(u.role, "eleves") && <Link href="/eleves/nouveau" className="btn">Nouvel élève</Link>}
       </div>
       <div className="stats stats-vertical w-full bg-base-100 shadow md:stats-horizontal">
         {tuiles.map((t) => (
