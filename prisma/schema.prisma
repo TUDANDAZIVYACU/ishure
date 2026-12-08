@@ -1,0 +1,534 @@
+// Suivi des paiements des frais scolaires
+// Tous les montants sont en FBu, stockés en entiers (pas de centimes).
+// Chaque donnée métier est rattachée à un établissement (multi-tenant).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────── Énumérations ───────────────────────────────
+
+enum Role {
+  ADMIN // Administrateur / Directeur
+  COMPTABLE // Comptable / Caissier
+  SECRETAIRE
+  PARENT
+}
+
+enum StatutEleve {
+  ACTIF
+  SORTI
+}
+
+enum Sexe {
+  M
+  F
+}
+
+enum ModePaiement {
+  ESPECES
+  BANQUE
+  LUMICASH
+  ECOCASH
+}
+
+enum StatutPaiement {
+  VALIDE
+  ANNULE // paiement d'origine annulé (une écriture inverse existe)
+  CONTREPASSATION // écriture inverse d'une annulation
+}
+
+enum TypeReduction {
+  FRATRIE
+  BOURSE
+  AUTRE
+}
+
+enum StatutValidation {
+  EN_ATTENTE
+  VALIDEE
+  REFUSEE
+}
+
+enum CanalRelance {
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum StatutRelance {
+  EN_ATTENTE
+  ENVOYEE
+  ECHEC
+}
+
+// ─────────────────────────────── Établissement ──────────────────────────────
+
+model Etablissement {
+  id        String   @id @default(cuid())
+  nom       String
+  code      String   @unique // court, utilisé comme préfixe des reçus
+  adresse   String?
+  telephone String?
+  email     String?
+  logoUrl   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  utilisateurs   Utilisateur[]
+  annees         AnneeScolaire[]
+  cycles         Cycle[]
+  sections       Section[]
+  eleves         Eleve[]
+  tuteurs        Tuteur[]
+  typesFrais     TypeFrais[]
+  paiements      Paiement[]
+  recus          Recu[]
+  compteursRecu  CompteurRecu[]
+  modelesRelance ModeleRelance[]
+  relances       Relance[]
+  cloturesCaisse ClotureCaisse[]
+  comptes        CompteBancaire[]
+  audits         JournalAudit[]
+}
+
+model Utilisateur {
+  id              String   @id @default(cuid())
+  clerkUserId     String   @unique
+  etablissementId String
+  email           String
+  nom             String
+  role            Role
+  actif           Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  tuteur        Tuteur? // lien vers la fiche tuteur pour le rôle PARENT
+
+  paiementsSaisis    Paiement[]      @relation("PaiementCaissier")
+  reductionsDemandes Reduction[]     @relation("ReductionDemandeur")
+  reductionsValidees Reduction[]     @relation("ReductionValideur")
+  clotures           ClotureCaisse[]
+  relances           Relance[]
+  audits             JournalAudit[]
+
+  @@index([etablissementId])
+}
+
+model AnneeScolaire {
+  id              String   @id @default(cuid())
+  etablissementId String
+  libelle         String // ex. "2026-2027"
+  dateDebut       DateTime @db.Date
+  dateFin         DateTime @db.Date
+  active          Boolean  @default(false)
+  cloturee        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  periodes      Periode[]
+  classes       Classe[]
+  inscriptions  Inscription[]
+
+  @@unique([etablissementId, libelle])
+}
+
+// Trimestre (ou autre période de facturation). La clôture verrouille les écritures.
+model Periode {
+  id        String   @id @default(cuid())
+  anneeId   String
+  numero    Int // 1, 2, 3
+  libelle   String // "1er trimestre"
+  dateDebut DateTime @db.Date
+  dateFin   DateTime @db.Date
+  cloturee  Boolean  @default(false)
+
+  annee     AnneeScolaire @relation(fields: [anneeId], references: [id], onDelete: Cascade)
+  baremes   Bareme[]
+  echeances Echeance[]
+
+  @@unique([anneeId, numero])
+}
+
+model Cycle {
+  id              String @id @default(cuid())
+  etablissementId String
+  nom             String // "Fondamental", "Post-fondamental"
+  ordre           Int    @default(0)
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  classes       Classe[]
+
+  @@unique([etablissementId, nom])
+}
+
+model Section {
+  id              String @id @default(cuid())
+  etablissementId String
+  nom             String // "Scientifique", "Lettres", ...
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  classes       Classe[]
+
+  @@unique([etablissementId, nom])
+}
+
+model Classe {
+  id        String  @id @default(cuid())
+  anneeId   String
+  cycleId   String?
+  sectionId String?
+  nom       String // "7e A"
+  niveau    Int? // pour trier
+  capacite  Int?
+
+  annee        AnneeScolaire @relation(fields: [anneeId], references: [id])
+  cycle        Cycle?        @relation(fields: [cycleId], references: [id])
+  section      Section?      @relation(fields: [sectionId], references: [id])
+  inscriptions Inscription[]
+  baremes      Bareme[]
+
+  @@unique([anneeId, nom])
+}
+
+// ─────────────────────────────── Élèves ─────────────────────────────────────
+
+model Eleve {
+  id              String      @id @default(cuid())
+  etablissementId String
+  matricule       String
+  nom             String
+  prenom          String
+  sexe            Sexe?
+  dateNaissance   DateTime?   @db.Date
+  statut          StatutEleve @default(ACTIF)
+  dateSortie      DateTime?   @db.Date
+  motifSortie     String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  tuteurs       EleveTuteur[]
+  inscriptions  Inscription[]
+
+  @@unique([etablissementId, matricule])
+  @@index([etablissementId, nom, prenom])
+}
+
+model Tuteur {
+  id              String  @id @default(cuid())
+  etablissementId String
+  nom             String
+  telephone       String?
+  whatsapp        String?
+  email           String?
+  adresse         String?
+  utilisateurId   String? @unique // compte portail parent
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  utilisateur   Utilisateur?  @relation(fields: [utilisateurId], references: [id])
+  eleves        EleveTuteur[]
+
+  @@index([etablissementId, telephone])
+}
+
+model EleveTuteur {
+  eleveId   String
+  tuteurId  String
+  lien      String // "Père", "Mère", "Tuteur"...
+  principal Boolean @default(false) // destinataire des relances
+
+  eleve  Eleve  @relation(fields: [eleveId], references: [id], onDelete: Cascade)
+  tuteur Tuteur @relation(fields: [tuteurId], references: [id], onDelete: Cascade)
+
+  @@id([eleveId, tuteurId])
+}
+
+// Un élève inscrit dans une classe pour une année donnée.
+model Inscription {
+  id        String   @id @default(cuid())
+  eleveId   String
+  anneeId   String
+  classeId  String
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  eleve      Eleve         @relation(fields: [eleveId], references: [id])
+  annee      AnneeScolaire @relation(fields: [anneeId], references: [id])
+  classe     Classe        @relation(fields: [classeId], references: [id])
+  echeances  Echeance[]
+  reductions Reduction[]
+  paiements  Paiement[]
+  relances   Relance[]
+
+  @@unique([eleveId, anneeId])
+  @@index([classeId])
+}
+
+// ─────────────────────────────── Frais ──────────────────────────────────────
+
+model TypeFrais {
+  id              String  @id @default(cuid())
+  etablissementId String
+  code            String // INSCRIPTION, MINERVAL, UNIFORME, TRANSPORT, CANTINE, EXAMEN
+  libelle         String
+  obligatoire     Boolean @default(true) // false = service optionnel (transport, cantine)
+  ordre           Int     @default(0) // ordre d'imputation par défaut
+  actif           Boolean @default(true)
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  baremes       Bareme[]
+  echeances     Echeance[]
+  reductions    Reduction[]
+
+  @@unique([etablissementId, code])
+}
+
+// Montant d'un type de frais pour une classe, sur une période (ou sur l'année si periodeId est nul).
+model Bareme {
+  id          String    @id @default(cuid())
+  classeId    String
+  typeFraisId String
+  periodeId   String?
+  montant     Int
+  dateLimite  DateTime? @db.Date
+
+  classe    Classe    @relation(fields: [classeId], references: [id], onDelete: Cascade)
+  typeFrais TypeFrais @relation(fields: [typeFraisId], references: [id])
+  periode   Periode?  @relation(fields: [periodeId], references: [id])
+
+  @@unique([classeId, typeFraisId, periodeId])
+}
+
+// Ligne de frais due par un élève (générée depuis le barème). Base des soldes et échéanciers.
+model Echeance {
+  id            String    @id @default(cuid())
+  inscriptionId String
+  typeFraisId   String
+  periodeId     String?
+  libelle       String
+  montantDu     Int
+  montantRemise Int       @default(0) // somme des réductions validées
+  dateLimite    DateTime? @db.Date
+  createdAt     DateTime  @default(now())
+
+  inscription Inscription  @relation(fields: [inscriptionId], references: [id], onDelete: Cascade)
+  typeFrais   TypeFrais    @relation(fields: [typeFraisId], references: [id])
+  periode     Periode?     @relation(fields: [periodeId], references: [id])
+  imputations Imputation[]
+
+  @@index([inscriptionId])
+  @@index([dateLimite])
+}
+
+// Réduction (fratrie, bourse...) soumise à validation de l'administrateur.
+model Reduction {
+  id            String           @id @default(cuid())
+  inscriptionId String
+  typeFraisId   String? // nul = s'applique à tous les frais obligatoires
+  type          TypeReduction
+  pourcentage   Int? // 0 à 100
+  montant       Int? // ou montant fixe en FBu
+  motif         String?
+  statut        StatutValidation @default(EN_ATTENTE)
+  demandeParId  String
+  valideParId   String?
+  valideLe      DateTime?
+  createdAt     DateTime         @default(now())
+
+  inscription Inscription  @relation(fields: [inscriptionId], references: [id], onDelete: Cascade)
+  typeFrais   TypeFrais?   @relation(fields: [typeFraisId], references: [id])
+  demandePar  Utilisateur  @relation("ReductionDemandeur", fields: [demandeParId], references: [id])
+  validePar   Utilisateur? @relation("ReductionValideur", fields: [valideParId], references: [id])
+}
+
+// ─────────────────────────────── Paiements ──────────────────────────────────
+
+// Un paiement n'est jamais modifié ni supprimé. Une annulation crée une écriture
+// inverse (montant négatif, statut CONTREPASSATION) liée au paiement d'origine.
+// La part du montant non imputée constitue une avance au crédit de l'élève.
+model Paiement {
+  id               String         @id @default(cuid())
+  etablissementId  String
+  inscriptionId    String
+  date             DateTime       @default(now())
+  montant          Int
+  mode             ModePaiement
+  reference        String? // n° de transaction mobile money / bordereau bancaire
+  payeur           String? // nom de la personne qui a payé
+  note             String?
+  statut           StatutPaiement @default(VALIDE)
+  caissierId       String
+  annulationDeId   String?        @unique // pour une contrepassation : paiement annulé
+  motifAnnulation  String?
+  clotureId        String? // clôture de caisse qui a verrouillé l'écriture
+  compteBancaireId String?
+  createdAt        DateTime       @default(now())
+
+  etablissement   Etablissement      @relation(fields: [etablissementId], references: [id])
+  inscription     Inscription        @relation(fields: [inscriptionId], references: [id])
+  caissier        Utilisateur        @relation("PaiementCaissier", fields: [caissierId], references: [id])
+  annulationDe    Paiement?          @relation("Contrepassation", fields: [annulationDeId], references: [id])
+  contrepassation Paiement?          @relation("Contrepassation")
+  cloture         ClotureCaisse?     @relation(fields: [clotureId], references: [id])
+  compteBancaire  CompteBancaire?    @relation(fields: [compteBancaireId], references: [id])
+  imputations     Imputation[]
+  recu            Recu?
+  rapprochement   MouvementBancaire?
+
+  @@index([etablissementId, date])
+  @@index([inscriptionId])
+  @@index([clotureId])
+}
+
+model Imputation {
+  id         String @id @default(cuid())
+  paiementId String
+  echeanceId String
+  montant    Int // négatif pour une contrepassation
+
+  paiement Paiement @relation(fields: [paiementId], references: [id])
+  echeance Echeance @relation(fields: [echeanceId], references: [id])
+
+  @@index([echeanceId])
+  @@index([paiementId])
+}
+
+// Reçu non modifiable, numéroté par établissement et par année civile.
+model Recu {
+  id              String   @id @default(cuid())
+  etablissementId String
+  paiementId      String   @unique
+  numero          String // ex. "LYC-2026-000123"
+  emisLe          DateTime @default(now())
+  nbImpressions   Int      @default(0) // > 1 = duplicata
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  paiement      Paiement      @relation(fields: [paiementId], references: [id])
+
+  @@unique([etablissementId, numero])
+}
+
+model CompteurRecu {
+  etablissementId String
+  annee           Int
+  dernier         Int    @default(0)
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+
+  @@id([etablissementId, annee])
+}
+
+// ─────────────────────────────── Caisse et banque ───────────────────────────
+
+model ClotureCaisse {
+  id              String   @id @default(cuid())
+  etablissementId String
+  date            DateTime @db.Date
+  totalEspeces    Int
+  totalBanque     Int
+  totalLumicash   Int
+  totalEcocash    Int
+  especesComptees Int? // montant physiquement compté
+  ecart           Int?
+  commentaire     String?
+  clotureParId    String
+  createdAt       DateTime @default(now())
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  cloturePar    Utilisateur   @relation(fields: [clotureParId], references: [id])
+  paiements     Paiement[]
+
+  @@unique([etablissementId, date])
+}
+
+model CompteBancaire {
+  id              String  @id @default(cuid())
+  etablissementId String
+  banque          String
+  numero          String
+  libelle         String?
+
+  etablissement Etablissement       @relation(fields: [etablissementId], references: [id])
+  paiements     Paiement[]
+  mouvements    MouvementBancaire[]
+}
+
+// Ligne de relevé bancaire importée, rapprochée d'un paiement.
+model MouvementBancaire {
+  id         String   @id @default(cuid())
+  compteId   String
+  date       DateTime @db.Date
+  libelle    String
+  montant    Int
+  reference  String?
+  paiementId String?  @unique
+
+  compte   CompteBancaire @relation(fields: [compteId], references: [id])
+  paiement Paiement?      @relation(fields: [paiementId], references: [id])
+
+  @@index([compteId, date])
+}
+
+// ─────────────────────────────── Relances ───────────────────────────────────
+
+model ModeleRelance {
+  id              String       @id @default(cuid())
+  etablissementId String
+  nom             String
+  canal           CanalRelance
+  contenu         String // variables : {eleve}, {classe}, {solde}, {dateLimite}, {etablissement}
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  relances      Relance[]
+}
+
+model Relance {
+  id              String        @id @default(cuid())
+  etablissementId String
+  inscriptionId   String
+  modeleId        String?
+  canal           CanalRelance
+  destinataire    String // téléphone ou email
+  message         String
+  soldeAuMoment   Int
+  statut          StatutRelance @default(EN_ATTENTE)
+  erreur          String?
+  envoyeParId     String
+  envoyeLe        DateTime?
+  createdAt       DateTime      @default(now())
+
+  etablissement Etablissement  @relation(fields: [etablissementId], references: [id])
+  inscription   Inscription    @relation(fields: [inscriptionId], references: [id])
+  modele        ModeleRelance? @relation(fields: [modeleId], references: [id])
+  envoyePar     Utilisateur    @relation(fields: [envoyeParId], references: [id])
+
+  @@index([inscriptionId])
+}
+
+// ─────────────────────────────── Audit ──────────────────────────────────────
+
+model JournalAudit {
+  id              String   @id @default(cuid())
+  etablissementId String
+  utilisateurId   String?
+  action          String // CREATION, MODIFICATION, ANNULATION, VALIDATION, CLOTURE...
+  entite          String // "Paiement", "Eleve"...
+  entiteId        String
+  avant           Json?
+  apres           Json?
+  motif           String?
+  createdAt       DateTime @default(now())
+
+  etablissement Etablissement @relation(fields: [etablissementId], references: [id])
+  utilisateur   Utilisateur?  @relation(fields: [utilisateurId], references: [id])
+
+  @@index([etablissementId, entite, entiteId])
+  @@index([etablissementId, createdAt])
+}

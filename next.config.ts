@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Toutes les pages dépendent de l'utilisateur connecté et de données financières fraîches :
+  // rendu dynamique classique, sans Cache Components.
+  cacheComponents: false,
   turbopack: {
     rules: {
       "*.css": {

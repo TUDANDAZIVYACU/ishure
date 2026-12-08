@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Suivi des paiements des frais scolaires
 
-## Getting Started
+Application web pour suivre en temps réel les frais dus, payés et restants par élève,
+émettre des reçus et réduire les impayés grâce aux relances et aux rapports.
 
-First, run the development server:
+Stack : Next.js (App Router), Prisma 7 + Neon PostgreSQL, Clerk, Tailwind CSS + DaisyUI, Vercel.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Démarrage
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. `npm install`
+2. Copier `.env.example` vers `.env` et renseigner les clés Neon et Clerk.
+3. Appliquer le schéma : `npm run db:migrate`
+4. Lancer : `npm run dev`, puis ouvrir http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Le premier compte qui se connecte crée son établissement et en devient l'administrateur.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Déploiement Vercel
 
-## Learn More
+Importer le dépôt dans Vercel, ajouter les variables de `.env.example`, puis lancer
+`npm run db:migrate` une fois contre la base Neon de production.
 
-To learn more about Next.js, take a look at the following resources:
+## Principes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Montants en FBu, stockés en entiers ; réductions en % arrondies à l'unité.
+- Multi-établissements : toute donnée est rattachée à un `Etablissement`.
+- Un paiement n'est jamais modifié : l'annulation crée une écriture inverse tracée.
+- Un reçu est unique, numéroté automatiquement (`CODE-ANNÉE-000001`) et non modifiable.
+- La clôture d'une période ou d'une journée de caisse verrouille les écritures.
+- Chaque action sensible est inscrite au journal d'audit.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Rôles
 
-## Deploy on Vercel
+| Rôle | Accès |
+| --- | --- |
+| Administrateur / Directeur | tout, dont configuration, validation des remises, annulations, audit |
+| Comptable / Caissier | paiements, reçus, caisse, rapports, relances |
+| Secrétaire | élèves, inscriptions, consultation des soldes |
+| Parent | consultation du solde et des reçus (phase 3) |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Avancement
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [x] Étape 1 : socle technique, schéma de données, rôles, tableau de bord
+- [ ] Phase 1 : élèves, barème, paiements, reçus
+- [ ] Phase 2 : soldes, impayés, caisse, rapports
+- [ ] Phase 3 : relances, portail parents, rapprochement bancaire
