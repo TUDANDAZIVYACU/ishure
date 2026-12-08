@@ -14,7 +14,16 @@ export function journeeComptable(d = new Date()): Date {
   return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()));
 }
 
+// Verrou de la journée de caisse : partagé par les paiements, exclusif pour la clôture.
+// Une clôture attend donc la fin des encaissements en cours, et inversement.
+export async function verrouJournee(tx: Tx, etablissementId: string, jour: Date, exclusif: boolean) {
+  const cle = `caisse:${etablissementId}:${jour.toISOString().slice(0, 10)}`;
+  if (exclusif) await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${cle}))`;
+  else await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock_shared(hashtext(${cle}))`;
+}
+
 async function verifierCaisseOuverte(tx: Tx, etablissementId: string) {
+  await verrouJournee(tx, etablissementId, journeeComptable(), false);
   const cloture = await tx.clotureCaisse.findUnique({
     where: { etablissementId_date: { etablissementId, date: journeeComptable() } },
   });

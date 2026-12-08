@@ -62,5 +62,5 @@ export const MENU: EntreeMenu[] = [
 // Modules livrés à ce jour (les autres apparaissent comme « bientôt »).
 export const MODULES_DISPONIBLES = new Set<string>([
   "/tableau-de-bord", "/eleves", "/paiements", "/recus", "/bareme", "/reductions",
-  "/etablissement", "/utilisateurs", "/audit",
+  "/etablissement", "/utilisateurs", "/audit", "/soldes", "/caisse", "/rapports",
 ]);

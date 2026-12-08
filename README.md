@@ -29,6 +29,8 @@ En local, une URL PostgreSQL classique utilise le pilote `pg` ; une URL `*.neon.
 3. **Barème des frais** : saisir les montants par classe, puis « Copier vers » les classes au même tarif.
 4. **Élèves** : créer les fiches ; les frais de la classe sont générés à l'inscription.
 5. **Paiements** : rechercher l'élève, saisir le montant ; le reçu PDF est émis aussitôt.
+6. **Caisse** : en fin de journée, compter les espèces puis clôturer ; la journée est alors verrouillée.
+7. **Soldes et impayés / Rapports** : débiteurs, échéancier, recettes, taux de recouvrement, exports Excel et PDF.
 
 ## Déploiement Vercel
 
@@ -57,5 +59,5 @@ Importer le dépôt dans Vercel, ajouter les variables de `.env.example`, puis l
 
 - [x] Étape 1 : socle technique, schéma de données, rôles, tableau de bord
 - [x] Phase 1 : élèves, barème, paiements, reçus
-- [ ] Phase 2 : soldes, impayés, caisse, rapports
+- [x] Phase 2 : soldes, impayés, caisse, rapports (exports Excel et PDF)
 - [ ] Phase 3 : relances, portail parents, rapprochement bancaire
